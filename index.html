@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>موزّع المهام</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=IBM+Plex+Mono:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- الخطوة ١: عدد المهام -->
+  <div id="step-one" class="screen active">
+    <div class="hero-label">موزّع المهام</div>
+    <div class="step-card">
+      <div class="step-tag">الخطوة ٠١ / الإعداد</div>
+      <h1 class="step-title">كم عدد<br/><span class="accent">مهامك</span> اليوم؟</h1>
+      <div class="input-row">
+        <input type="number" id="task-count" min="1" max="50" value="3" placeholder="مثال: ٥" />
+        <button id="generate-btn" class="btn btn-primary" onclick="generateFields()">
+          <span class="btn-arrow">←</span> إنشاء الحقول
+        </button>
+      </div>
+      <div id="step-one-error" class="error-msg hidden"></div>
+    </div>
+    <div class="bg-decoration">
+      <div class="dec-circle c1"></div>
+      <div class="dec-circle c2"></div>
+      <div class="dec-line l1"></div>
+      <div class="dec-line l2"></div>
+    </div>
+  </div>
+
+  <!-- الخطوة ٢: إدخال المهام -->
+  <div id="step-two" class="screen">
+    <div class="hero-label">موزّع المهام</div>
+    <div class="step-card wide">
+      <div class="step-tag">الخطوة ٠٢ / التوزيع</div>
+      <h1 class="step-title">وزّع <span class="accent">المسؤوليات</span></h1>
+      <div id="fields-header" class="fields-header">
+        <span>اسم المهمة</span>
+        <span>اسم الشخص</span>
+      </div>
+      <div id="task-fields"></div>
+      <div id="step-two-error" class="error-msg hidden"></div>
+      <div class="btn-group">
+        <button class="btn btn-ghost" onclick="goBack()">رجوع →</button>
+        <button class="btn btn-primary" onclick="showBoard()">
+          <span class="btn-arrow">←</span> عرض اللوحة
+        </button>
+      </div>
+    </div>
+    <div class="bg-decoration">
+      <div class="dec-circle c1"></div>
+      <div class="dec-circle c2"></div>
+      <div class="dec-line l1"></div>
+      <div class="dec-line l2"></div>
+    </div>
+  </div>
+
+  <!-- الخطوة ٣: لوحة العرض -->
+  <div id="step-three" class="screen">
+    <div class="hero-label">موزّع المهام</div>
+    <div class="step-card wide">
+      <div class="step-tag">الخطوة ٠٣ / اللوحة</div>
+      <h1 class="step-title">التوزيع <span class="accent">الحالي</span></h1>
+      <div id="board-list"></div>
+      <div class="btn-group stacked">
+        <button class="btn btn-complete" onclick="rotate()">
+          <span class="btn-arrow">⟳</span> إتمام وتدوير
+        </button>
+        <button class="btn btn-ghost" onclick="goEdit()">تعديل المهام →</button>
+      </div>
+    </div>
+    <div class="bg-decoration">
+      <div class="dec-circle c1"></div>
+      <div class="dec-circle c2"></div>
+      <div class="dec-line l1"></div>
+      <div class="dec-line l2"></div>
+    </div>
+  </div>
+
+  <script>
+    // ──────────────────────────────────────────────
+    //  الحالة
+    // ──────────────────────────────────────────────
+    let tasks   = [];
+    let people  = [];
+    let rotationCount = 0;
+
+    // ──────────────────────────────────────────────
+    //  التنقل بين الشاشات
+    // ──────────────────────────────────────────────
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function goBack() { showScreen('step-one'); }
+
+    function goEdit() {
+      populateFields();
+      showScreen('step-two');
+    }
+
+    // ──────────────────────────────────────────────
+    //  الخطوة ١ → الخطوة ٢
+    // ──────────────────────────────────────────────
+    function generateFields() {
+      const input = document.getElementById('task-count');
+      const errEl = document.getElementById('step-one-error');
+      const n = parseInt(input.value, 10);
+
+      if (!n || n < 1 || n > 50) {
+        showError(errEl, 'يرجى إدخال رقم بين ١ و٥٠.');
+        return;
+      }
+      clearError(errEl);
+
+      if (tasks.length !== n) {
+        tasks  = Array.from({ length: n }, () => ({ task: '', person: '' }));
+        people = Array.from({ length: n }, () => '');
+      }
+
+      buildFields(n);
+      showScreen('step-two');
+    }
+
+    function buildFields(n) {
+      const container = document.getElementById('task-fields');
+      container.innerHTML = '';
+
+      for (let i = 0; i < n; i++) {
+        const row = document.createElement('div');
+        row.className = 'field-row';
+        row.style.animationDelay = `${i * 0.05}s`;
+
+        const indexLabel = document.createElement('div');
+        indexLabel.className = 'row-index';
+        indexLabel.textContent = String(i + 1).padStart(2, '0');
+
+        const taskInput = document.createElement('input');
+        taskInput.type        = 'text';
+        taskInput.className   = 'field-input task-input';
+        taskInput.placeholder = 'مثال: تنظيف المنزل';
+        taskInput.value       = tasks[i]?.task || '';
+        taskInput.dataset.index = i;
+        taskInput.addEventListener('input', e => {
+          tasks[e.target.dataset.index].task = e.target.value;
+        });
+
+        const personInput = document.createElement('input');
+        personInput.type        = 'text';
+        personInput.className   = 'field-input person-input';
+        personInput.placeholder = 'مثال: أحمد';
+        personInput.value       = tasks[i]?.person || '';
+        personInput.dataset.index = i;
+        personInput.addEventListener('input', e => {
+          const idx = parseInt(e.target.dataset.index, 10);
+          tasks[idx].person = e.target.value;
+          people[idx]       = e.target.value;
+        });
+
+        row.appendChild(indexLabel);
+        row.appendChild(taskInput);
+        row.appendChild(personInput);
+        container.appendChild(row);
+      }
+    }
+
+    function populateFields() {
+      buildFields(tasks.length);
+      document.querySelectorAll('.field-row').forEach((row, i) => {
+        row.querySelector('.task-input').value   = tasks[i].task;
+        row.querySelector('.person-input').value = people[i];
+      });
+    }
+
+    // ──────────────────────────────────────────────
+    //  الخطوة ٢ → الخطوة ٣
+    // ──────────────────────────────────────────────
+    function showBoard() {
+      const errEl        = document.getElementById('step-two-error');
+      const taskInputs   = document.querySelectorAll('.task-input');
+      const personInputs = document.querySelectorAll('.person-input');
+
+      let hasError = false;
+      taskInputs.forEach((inp, i) => {
+        tasks[i].task = inp.value.trim();
+        if (!tasks[i].task) hasError = true;
+      });
+      personInputs.forEach((inp, i) => {
+        people[i] = inp.value.trim();
+        if (!people[i]) hasError = true;
+      });
+
+      if (hasError) {
+        showError(errEl, 'جميع الحقول مطلوبة. يرجى ملء اسم كل مهمة وكل شخص.');
+        return;
+      }
+      clearError(errEl);
+      renderBoard();
+      showScreen('step-three');
+    }
+
+    // ──────────────────────────────────────────────
+    //  رسم اللوحة
+    // ──────────────────────────────────────────────
+    function renderBoard(animateClass = '') {
+      const list = document.getElementById('board-list');
+      list.innerHTML = '';
+
+      tasks.forEach((t, i) => {
+        const card = document.createElement('div');
+        card.className = 'board-card' + (animateClass ? ' ' + animateClass : '');
+        card.style.animationDelay = `${i * 0.06}s`;
+
+        const badgeEl = document.createElement('span');
+        badgeEl.className   = 'board-badge';
+        badgeEl.textContent = String(i + 1).padStart(2, '0');
+
+        const taskSpan = document.createElement('span');
+        taskSpan.className   = 'board-task';
+        taskSpan.textContent = t.task;
+
+        const sep = document.createElement('span');
+        sep.className   = 'board-sep';
+        sep.textContent = '—';
+
+        const personSpan = document.createElement('span');
+        personSpan.className   = 'board-person';
+        personSpan.textContent = people[i];
+
+        card.appendChild(badgeEl);
+        card.appendChild(taskSpan);
+        card.appendChild(sep);
+        card.appendChild(personSpan);
+        list.appendChild(card);
+      });
+
+      // عداد الدورات
+      let counter = list.parentElement.querySelector('.rotation-counter');
+      if (!counter) {
+        counter = document.createElement('div');
+        counter.className = 'rotation-counter';
+        list.parentElement.insertBefore(counter, list);
+      }
+      counter.textContent = rotationCount === 0
+        ? 'التوزيع الأصلي'
+        : `الدورة رقم ${rotationCount}`;
+    }
+
+    // ──────────────────────────────────────────────
+    //  منطق التدوير
+    // ──────────────────────────────────────────────
+    function rotate() {
+      // دوران دائري: الأخير يصبح الأول
+      const last = people[people.length - 1];
+      for (let i = people.length - 1; i > 0; i--) {
+        people[i] = people[i - 1];
+      }
+      people[0] = last;
+      rotationCount++;
+
+      document.querySelectorAll('.board-card').forEach(c => c.classList.add('fade-out'));
+      setTimeout(() => renderBoard('fade-in'), 320);
+    }
+
+    // ──────────────────────────────────────────────
+    //  أدوات مساعدة
+    // ──────────────────────────────────────────────
+    function showError(el, msg) {
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function clearError(el) {
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+
+    document.getElementById('task-count').addEventListener('keydown', e => {
+      if (e.key === 'Enter') generateFields();
+    });
+  </script>
+</body>
+</html>
